@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import type { Question } from '../../types'
 import { getFeedbackMessage } from '../../services/feedback'
@@ -68,6 +68,14 @@ function QuestionCardContent({
   const prefersReducedMotion = usePrefersReducedMotion()
   const animationsActive = animationEnabled && !prefersReducedMotion
 
+  const handleAnswerSelect = useCallback(
+    (answer: number) => {
+      setSelectedAnswer(answer)
+      onAnswerSelect?.(answer)
+    },
+    [onAnswerSelect],
+  )
+
   useEffect(() => {
     function handleNumberKey(event: KeyboardEvent) {
       const activeElement = document.activeElement
@@ -92,22 +100,17 @@ function QuestionCardContent({
       }
 
       event.preventDefault()
-      setSelectedAnswer(question.choices[answerIndex])
+      handleAnswerSelect(question.choices[answerIndex])
     }
 
     window.addEventListener('keydown', handleNumberKey)
     return () => window.removeEventListener('keydown', handleNumberKey)
-  }, [isCardFlipped, question.choices])
+  }, [handleAnswerSelect, isCardFlipped, question.choices])
 
   function handleFlip() {
     if (selectedAnswer !== null) {
       setIsCardFlipped(true)
     }
-  }
-
-  function handleAnswerSelect(answer: number) {
-    setSelectedAnswer(answer)
-    onAnswerSelect?.(answer)
   }
 
   function handleResult(result: SelfReportedResult) {

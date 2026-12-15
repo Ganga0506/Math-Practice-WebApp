@@ -190,6 +190,31 @@ describe('PracticeSessionPage', () => {
     expect(storageService.loadAttempts()).toHaveLength(2)
   })
 
+  it.each([1, 2, 3, 4])('persists number key %i across reload', async (key) => {
+    const user = userEvent.setup()
+    const first = renderSession(fiveQuestionConfiguration)
+    const entry = first.router.state.location
+    const question = storageService.loadActivePractice()!.currentQuestion
+    const answer = question.choices[key - 1]
+    const name = `Answer choice ${key}: ${answer}`
+
+    await user.keyboard(String(key))
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+    expect(storageService.loadActivePractice()?.selectedAnswer).toBe(answer)
+    first.unmount()
+
+    renderSession(entry.state.configuration, entry.key)
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: /flip card/i }))
+    await user.keyboard(key === 1 ? '2' : '1')
+    expect(storageService.loadActivePractice()?.selectedAnswer).toBe(answer)
+    await user.click(screen.getByRole('button', { name: /i got it right/i }))
+    expect(storageService.loadAttempts()).toMatchObject([
+      { questionId: question.id, selectedAnswer: answer },
+    ])
+    expect(storageService.loadActivePractice()?.selectedAnswer).toBeNull()
+  })
+
   it('starts fresh for a different history entry with the same setup', async () => {
     const user = userEvent.setup()
     const first = renderSession(fiveQuestionConfiguration, 'first')
