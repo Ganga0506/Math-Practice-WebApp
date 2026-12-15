@@ -100,7 +100,7 @@ export function SettingsPage() {
             />
             <span>
               <strong>Sound effects</strong>
-              <small>Play cheerful sounds while you practice.</small>
+              <small>Play a short chime when you mark an answer right or wrong.</small>
             </span>
           </label>
           <label className="settings-toggle">
@@ -126,9 +126,7 @@ export function SettingsPage() {
             />
             <span>
               <strong>Show explanations</strong>
-              <small>
-                Show helpful hints with your answers when they are available.
-              </small>
+              <small>See a math tip for each question when you flip the card.</small>
             </span>
           </label>
           <label className="settings-toggle">

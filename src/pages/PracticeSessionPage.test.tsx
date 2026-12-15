@@ -80,6 +80,7 @@ async function recordCurrentQuestionAsWrong(user: ReturnType<typeof userEvent.se
 afterEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('PracticeSessionPage', () => {
@@ -102,6 +103,85 @@ describe('PracticeSessionPage', () => {
         name: /let’s start a new practice session/i,
       }),
     ).toBeInTheDocument()
+  })
+
+  it.each([true, false])('honors Show explanations set to %s', async (enabled) => {
+    const user = userEvent.setup()
+    storageService.saveSettings({
+      ...storageService.loadSettings(),
+      showExplanations: enabled,
+    })
+    renderSession(fiveQuestionConfiguration)
+    const { currentQuestion } = storageService.loadActivePractice()!
+
+    await user.keyboard('2')
+    await user.click(screen.getByRole('button', { name: /flip card/i }))
+    const equation = currentQuestion.displayText.replace(
+      '?',
+      String(currentQuestion.correctAnswer),
+    )
+    expect(screen.getByText(equation)).toBeVisible()
+    expect(screen.getByText('Your answer')).toBeVisible()
+    expect(screen.queryByText(/look at the numbers and operation/i)).toBeNull()
+    expect(screen.queryByText(/^Start at /) !== null).toBe(enabled)
+  })
+
+  it('plays sounds only for self-reported results when sound effects are enabled', async () => {
+    const user = userEvent.setup()
+    const start = vi.fn()
+    const setFrequency = vi.fn()
+    const AudioContextMock = vi.fn(
+      class {
+        currentTime = 0
+        state = 'running'
+        destination = {}
+        createOscillator() {
+          return {
+            frequency: { setValueAtTime: setFrequency },
+            connect: vi.fn(),
+            start,
+            stop: vi.fn(),
+          }
+        }
+        createGain() {
+          return {
+            gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+            connect: vi.fn(),
+          }
+        }
+      },
+    )
+    vi.stubGlobal('AudioContext', AudioContextMock)
+    storageService.saveSettings({
+      ...storageService.loadSettings(),
+      soundEffectsEnabled: true,
+      feedbackEnabled: false,
+      showExplanations: false,
+    })
+    const first = renderSession(fiveQuestionConfiguration)
+    await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /flip card/i }))
+    expect(AudioContextMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /i got it right/i }))
+    expect(start).toHaveBeenCalledTimes(1)
+    const rightNotes = setFrequency.mock.calls
+    setFrequency.mockClear()
+    await recordCurrentQuestionAsWrong(user)
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(setFrequency.mock.calls).not.toEqual(rightNotes)
+    expect(AudioContextMock).toHaveBeenCalledOnce()
+    first.unmount()
+
+    storageService.saveSettings({
+      ...storageService.loadSettings(),
+      soundEffectsEnabled: false,
+      feedbackEnabled: true,
+    })
+    renderSession(fiveQuestionConfiguration)
+    await answerCurrentQuestion(user)
+    await recordCurrentQuestionAsWrong(user)
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(storageService.loadAttempts()).toHaveLength(4)
   })
 
   it('completes a five-question session end to end and shows the summary', async () => {

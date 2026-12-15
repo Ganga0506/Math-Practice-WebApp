@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Question } from '../../types'
+import { createQuestionFromOperands } from '../../services/questionGenerator'
 
 import { QuestionCard } from './QuestionCard'
 
@@ -66,6 +67,28 @@ describe('QuestionCard', () => {
       screen.getByText('The answer is revealed. The correct answer is 56.'),
     ).toHaveAttribute('role', 'status')
   })
+
+  it.each([
+    ['addition', 7, 5, 'Start at 7. Move forward 5 steps to reach 12.'],
+    ['subtraction', 12, 5, 'Add back 5 to check. 7 + 5 = 12.'],
+    ['multiplication', 7, 8, '7 groups of 8 make 56 in all.'],
+    ['multiplication', 1, 4, '1 group of 4 makes 4 in all.'],
+    ['multiplication', 6, 0, 'Multiplying by 0 always gives 0.'],
+    ['division', 56, 8, 'Check by multiplying. 8 × 7 = 56.'],
+    ['division', 0, 3, 'Check by multiplying. 3 × 0 = 0.'],
+  ] as const)(
+    'explains %s with %i and %i after the flip',
+    async (operation, a, b, text) => {
+      const user = userEvent.setup()
+      const problem = createQuestionFromOperands(operation, a, b, 2)
+      render(<QuestionCard currentQuestion={1} question={problem} />)
+
+      expect(screen.queryByText(text)).not.toBeInTheDocument()
+      await user.keyboard('1')
+      await user.click(screen.getByRole('button', { name: /flip card/i }))
+      expect(screen.getByText(text)).toBeVisible()
+    },
+  )
 
   it('shows encouraging feedback when enabled and hides it when disabled', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)

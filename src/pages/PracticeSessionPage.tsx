@@ -18,6 +18,7 @@ import { usePracticeSession } from '../hooks/usePracticeSession'
 import { getActiveMistakePatterns } from '../services/mistakePatterns'
 import { isValidPracticeSetup } from '../services/practiceSession'
 import { getFeedbackMessage } from '../services/feedback'
+import { playResultSound } from '../services/resultSound'
 import { storageService } from '../services/storage'
 import type { ActivePracticeState, PracticeSetupConfig } from '../types'
 
@@ -86,11 +87,10 @@ function ActivePracticeSession({
   restoredPractice,
 }: ActivePracticeSessionProps) {
   const navigate = useNavigate()
+  const [preferences] = useState(() => storageService.loadSettings())
+  const { feedbackEnabled, showExplanations, soundEffectsEnabled } = preferences
   const [animationEnabled, setAnimationEnabled] = useState(
-    () => storageService.loadSettings().cardAnimationEnabled,
-  )
-  const [feedbackEnabled] = useState(
-    () => storageService.loadSettings().feedbackEnabled,
+    preferences.cardAnimationEnabled,
   )
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
   const {
@@ -147,6 +147,7 @@ function ActivePracticeSession({
   function handleResult(result: SelfReportedResult, selectedAnswer: number) {
     setFeedbackMessage(feedbackEnabled ? getFeedbackMessage(result) : null)
     const outcome = recordResult(result, selectedAnswer)
+    if (soundEffectsEnabled) void playResultSound(result)
 
     if (outcome.kind === 'completed') {
       navigate('/practice/summary', {
@@ -203,6 +204,7 @@ function ActivePracticeSession({
         onAnswerSelect={setSelectedAnswer}
         onResult={handleResult}
         question={currentQuestion}
+        showExplanations={showExplanations}
         totalQuestions={totalQuestions}
       />
 

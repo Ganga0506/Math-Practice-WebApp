@@ -13,6 +13,7 @@ interface QuestionCardProps {
   totalQuestions?: number
   animationEnabled?: boolean
   feedbackEnabled?: boolean
+  showExplanations?: boolean
   initialSelectedAnswer?: number | null
   onAnswerSelect?: (answer: number) => void
   onResult?: (result: SelfReportedResult, selectedAnswer: number) => void
@@ -20,6 +21,22 @@ interface QuestionCardProps {
 
 function formatQuestionWithAnswer(question: Question) {
   return question.displayText.replace('?', String(question.correctAnswer))
+}
+
+function explainAnswer(question: Question) {
+  const { firstOperand: a, secondOperand: b, correctAnswer: answer } = question
+  switch (question.operation) {
+    case 'addition':
+      return `Start at ${a}. Move forward ${b} ${b === 1 ? 'step' : 'steps'} to reach ${answer}.`
+    case 'subtraction':
+      return `Add back ${b} to check. ${answer} + ${b} = ${a}.`
+    case 'multiplication':
+      if (a === 0 || b === 0) return 'Multiplying by 0 always gives 0.'
+      if (a === 1) return `1 group of ${b} makes ${answer} in all.`
+      return `${a} groups of ${b} make ${answer} in all.`
+    case 'division':
+      return `Check by multiplying. ${b} × ${answer} = ${a}.`
+  }
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -55,6 +72,7 @@ function QuestionCardContent({
   totalQuestions,
   animationEnabled = true,
   feedbackEnabled = true,
+  showExplanations = true,
   initialSelectedAnswer = null,
   onAnswerSelect,
   onResult,
@@ -192,10 +210,9 @@ function QuestionCardContent({
                 <strong>{selectedAnswer}</strong>
               </p>
             </div>
-            <p className="answer-explanation">
-              Look at the numbers and operation carefully. Every try helps your math
-              brain grow!
-            </p>
+            {isCardFlipped && showExplanations && (
+              <p className="answer-explanation">{explainAnswer(question)}</p>
+            )}
             <div className="result-actions">
               <button
                 className="button result-button result-button--right"
