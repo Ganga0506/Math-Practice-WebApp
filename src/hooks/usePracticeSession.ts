@@ -22,6 +22,7 @@ import {
   prioritizeMistakePatterns,
   recordMistakePattern,
   recordReviewResult,
+  remainingReviewPatterns,
 } from '../services/mistakePatterns'
 import { generateSimilarQuestion } from '../services/similarQuestionGenerator'
 import { storageService } from '../services/storage'
@@ -29,6 +30,7 @@ import { storageService } from '../services/storage'
 export interface CompletedSession {
   session: PracticeSession
   attempts: PracticeAttempt[]
+  masteredAll?: boolean
 }
 
 export type AttemptOutcome =
@@ -46,15 +48,12 @@ export function usePracticeSession(
     () => restoredPractice?.attempts ?? [],
   )
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
-  const [reviewPatterns] = useState<MistakePattern[]>(
+  const [reviewPatterns, setReviewPatterns] = useState<MistakePattern[]>(
     () =>
       restoredPractice?.reviewPatterns ??
       (configuration.mode === 'mistake-review'
         ? prioritizeMistakePatterns(storageService.loadMistakePatterns())
         : []),
-  )
-  const [reviewPatternIndex, setReviewPatternIndex] = useState(
-    () => restoredPractice?.reviewPatternIndex ?? 0,
   )
   const [currentQuestion, setCurrentQuestion] = useState<Question>(() => {
     if (restoredPractice) {
@@ -84,14 +83,13 @@ export function usePracticeSession(
       currentQuestion,
       selectedAnswer,
       reviewPatterns,
-      reviewPatternIndex,
+      reviewPatternIndex: 0,
     })
   }, [
     attempts,
     configuration,
     currentQuestion,
     historyKey,
-    reviewPatternIndex,
     reviewPatterns,
     selectedAnswer,
     session,
@@ -116,6 +114,7 @@ export function usePracticeSession(
       )
     }
 
+    let remaining = reviewPatterns
     if (
       currentQuestion.source === 'mistake-review' &&
       currentQuestion.mistakePatternId
@@ -127,6 +126,10 @@ export function usePracticeSession(
         result === 'correct',
         settings.masteryThreshold,
       )
+
+      // Move the answered pattern to the back only if it still needs review.
+      remaining = remainingReviewPatterns(reviewPatterns, updatedMistakePatterns, 1)
+      setReviewPatterns(remaining)
 
       if (!storageService.saveMistakePatterns(updatedMistakePatterns)) {
         setStorageWarning(
@@ -146,7 +149,9 @@ export function usePracticeSession(
       }
     }
 
-    if (isSessionComplete(updatedSession)) {
+    const masteredAll =
+      configuration.mode === 'mistake-review' && remaining.length === 0
+    if (isSessionComplete(updatedSession) || masteredAll) {
       const completedSession = completeSession(updatedSession)
       if (!storageService.saveCompletedSession(completedSession)) {
         setStorageWarning(
@@ -163,19 +168,20 @@ export function usePracticeSession(
       setSelectedAnswer(null)
       return {
         kind: 'completed',
-        completedSession: { session: completedSession, attempts: updatedAttempts },
+        completedSession: {
+          session: completedSession,
+          attempts: updatedAttempts,
+          masteredAll,
+        },
       }
     }
 
     setSession(updatedSession)
     setAttempts(updatedAttempts)
     setSelectedAnswer(null)
-    if (reviewPatterns.length > 0) {
-      const nextPatternIndex = (reviewPatternIndex + 1) % reviewPatterns.length
-      const nextPattern = reviewPatterns[nextPatternIndex]
-      setReviewPatternIndex(nextPatternIndex)
+    if (remaining.length > 0) {
       setCurrentQuestion(
-        generateSimilarQuestion(nextPattern, { previousQuestion: currentQuestion }),
+        generateSimilarQuestion(remaining[0], { previousQuestion: currentQuestion }),
       )
     } else {
       setCurrentQuestion(generateNextQuestion(configuration, currentQuestion))

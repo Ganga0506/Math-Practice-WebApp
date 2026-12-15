@@ -15,8 +15,12 @@ import { ProgressBar } from '../components/practice/ProgressBar'
 import { AppErrorMessage } from '../components/common/AppErrorMessage'
 import { PageContainer } from '../components/layout/PageContainer'
 import { usePracticeSession } from '../hooks/usePracticeSession'
-import { getActiveMistakePatterns } from '../services/mistakePatterns'
-import { isValidPracticeSetup } from '../services/practiceSession'
+import {
+  getActiveMistakePatterns,
+  remainingReviewPatterns,
+} from '../services/mistakePatterns'
+import { completeSession, isValidPracticeSetup } from '../services/practiceSession'
+import { generateSimilarQuestion } from '../services/similarQuestionGenerator'
 import { getFeedbackMessage } from '../services/feedback'
 import { playResultSound } from '../services/resultSound'
 import { storageService } from '../services/storage'
@@ -42,7 +46,24 @@ export function PracticeSessionPage() {
     ) {
       return null
     }
-    return saved
+    if (saved?.configuration.mode !== 'mistake-review') return saved
+
+    // Older saves may still point at a pattern that has since been mastered.
+    const reviewPatterns = remainingReviewPatterns(
+      saved.reviewPatterns,
+      storageService.loadMistakePatterns(),
+      saved.reviewPatternIndex,
+    )
+    const next = reviewPatterns[0]
+    const restored = { ...saved, reviewPatterns, reviewPatternIndex: 0 }
+    if (!next || next.id === saved.currentQuestion.mistakePatternId) return restored
+    return {
+      ...restored,
+      currentQuestion: generateSimilarQuestion(next, {
+        previousQuestion: saved.currentQuestion,
+      }),
+      selectedAnswer: null,
+    }
   })
   const configuration = restoredPractice?.configuration ?? state?.configuration
 
@@ -52,6 +73,13 @@ export function PracticeSessionPage() {
         <AppErrorMessage kind="missing-session" />
       </PageContainer>
     )
+  }
+
+  if (
+    restoredPractice?.configuration.mode === 'mistake-review' &&
+    restoredPractice.reviewPatterns.length === 0
+  ) {
+    return <FinishRestoredReview saved={restoredPractice} />
   }
 
   if (
@@ -73,6 +101,25 @@ export function PracticeSessionPage() {
       restoredPractice={restoredPractice}
     />
   )
+}
+
+function FinishRestoredReview({ saved }: { saved: ActivePracticeState }) {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const session = completeSession(saved.session)
+    storageService.saveCompletedSession(session)
+    storageService.clearActivePractice()
+    navigate('/practice/summary', {
+      replace: true,
+      state: {
+        configuration: saved.configuration,
+        session,
+        attempts: saved.attempts,
+        masteredAll: true,
+      },
+    })
+  }, [navigate, saved])
+  return null
 }
 
 interface ActivePracticeSessionProps {

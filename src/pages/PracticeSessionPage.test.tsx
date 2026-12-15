@@ -450,28 +450,143 @@ describe('PracticeSessionPage', () => {
     ).toBe(true)
   })
 
-  it('masters a mistake pattern through a review session', async () => {
-    storageService.saveMistakePatterns([reviewPattern])
-    storageService.saveSettings({
-      ...storageService.loadSettings(),
-      masteryThreshold: 1,
-    })
+  it.each([5, 'continuous'] as const)(
+    'finishes review (length %s) when the last pattern is mastered',
+    async (sessionLength) => {
+      storageService.saveMistakePatterns([reviewPattern])
+      storageService.saveSettings({
+        ...storageService.loadSettings(),
+        masteryThreshold: 1,
+      })
+      const user = userEvent.setup()
+      renderSession({
+        ...fiveQuestionConfiguration,
+        sessionLength,
+        mode: 'mistake-review',
+      })
+
+      await answerCurrentQuestion(user)
+
+      expect(storageService.loadMistakePatterns()).toMatchObject([
+        { id: reviewPattern.id, similarCorrectCount: 1, mastered: true },
+      ])
+      expect(storageService.loadActivePractice()).toBeNull()
+      expect(storageService.loadCompletedSessions()).toMatchObject([
+        { attempted: 1, correct: 1, isActive: false },
+      ])
+      expect(storageService.loadAttempts()).toHaveLength(1)
+      expect(screen.getByRole('heading', { name: /great effort/i })).toBeVisible()
+      expect(screen.getByText(/mastered all/i)).toBeVisible()
+      expect(
+        screen.getByText('Mistake-review questions').parentElement,
+      ).toHaveTextContent('1')
+      const action =
+        sessionLength === 'continuous' ? /practice mistakes/i : /practice again/i
+      await user.click(screen.getByRole('button', { name: action }))
+      expect(screen.getByRole('radio', { name: /regular practice/i })).toBeChecked()
+      expect(screen.getByRole('radio', { name: /practice mistakes/i })).toBeDisabled()
+    },
+  )
+
+  it.each([true, false])(
+    'removes a stale mastered card on reload with more patterns remaining: %s',
+    async (hasMore) => {
+      const other = { ...reviewPattern, id: 'other', firstOperand: 5, correctAnswer: 8 }
+      const patterns = [
+        { ...reviewPattern, incorrectCount: 3 },
+        ...(hasMore ? [other] : []),
+      ]
+      storageService.saveMistakePatterns(patterns)
+      const user = userEvent.setup()
+      const configuration: PracticeSetupConfig = {
+        ...fiveQuestionConfiguration,
+        mode: 'mistake-review',
+      }
+      const view = renderSession(configuration)
+      await user.keyboard('2')
+      const saved = storageService.loadActivePractice()!
+      view.unmount()
+
+      // Older sessions kept a separate copy of patterns from before mastery.
+      storageService.saveMistakePatterns([
+        { ...patterns[0], similarCorrectCount: 3, mastered: true },
+        ...patterns.slice(1),
+      ])
+      renderSession(configuration, saved.historyKey)
+
+      if (hasMore) {
+        expect(storageService.loadActivePractice()).toMatchObject({
+          session: { id: saved.session.id, attempted: 0 },
+          currentQuestion: { mistakePatternId: other.id },
+          selectedAnswer: null,
+          reviewPatterns: [other],
+        })
+        expect(screen.getByRole('button', { name: /flip card/i })).toBeDisabled()
+      } else {
+        expect(await screen.findByText(/mastered all/i)).toBeVisible()
+        expect(storageService.loadActivePractice()).toBeNull()
+        expect(storageService.loadCompletedSessions()).toMatchObject([
+          { id: saved.session.id, attempted: 0 },
+        ])
+      }
+      expect(storageService.loadAttempts()).toHaveLength(0)
+    },
+  )
+
+  it('drops mastered patterns without skipping the next one, including after reload', async () => {
+    const first = { ...reviewPattern, incorrectCount: 3, similarCorrectCount: 2 }
+    const second = {
+      ...reviewPattern,
+      id: 'second',
+      firstOperand: 2,
+      correctAnswer: 5,
+      incorrectCount: 2,
+    }
+    const third = {
+      ...reviewPattern,
+      id: 'third',
+      firstOperand: 5,
+      correctAnswer: 8,
+      similarCorrectCount: 2,
+    }
+    storageService.saveMistakePatterns([third, first, second])
     const user = userEvent.setup()
-    renderSession({
-      operations: ['addition'],
-      difficulty: 1,
-      sessionLength: 5,
+    const configuration = {
+      ...fiveQuestionConfiguration,
       mode: 'mistake-review',
-    })
+    } as const
+    const view = renderSession(configuration)
 
     await answerCurrentQuestion(user)
-    await screen.findByText('Question 2 of 5')
+    const saved = storageService.loadActivePractice()!
+    expect(saved.reviewPatterns.map((pattern) => pattern.id)).toEqual([
+      second.id,
+      third.id,
+    ])
+    expect(saved.currentQuestion.mistakePatternId).toBe(second.id)
+    view.unmount()
+    renderSession(configuration, saved.historyKey)
 
-    expect(storageService.loadMistakePatterns()[0]).toMatchObject({
-      id: reviewPattern.id,
-      similarCorrectCount: 1,
-      mastered: true,
+    await recordCurrentQuestionAsWrong(user)
+    expect(storageService.loadActivePractice()?.currentQuestion.mistakePatternId).toBe(
+      third.id,
+    )
+    await answerCurrentQuestion(user)
+    expect(storageService.loadActivePractice()).toMatchObject({
+      reviewPatterns: [{ id: second.id, incorrectCount: 3, similarCorrectCount: 0 }],
+      reviewPatternIndex: 0,
+      currentQuestion: { mistakePatternId: second.id },
     })
+    await answerCurrentQuestion(user)
+    await answerCurrentQuestion(user)
+    expect(
+      storageService.loadAttempts().map((attempt) => attempt.mistakePatternId),
+    ).toEqual([first.id, second.id, third.id, second.id, second.id])
+    expect(storageService.loadActivePractice()).toBeNull()
+    expect(storageService.loadCompletedSessions()).toMatchObject([
+      { attempted: 5, correct: 4 },
+    ])
+    expect(screen.queryByText(/mastered all/i)).toBeNull()
   })
 
   it('can complete a full session using only keyboard activation', async () => {

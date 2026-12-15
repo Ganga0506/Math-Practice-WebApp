@@ -8,6 +8,20 @@ export function getActiveMistakePatterns(patterns: MistakePattern[]): MistakePat
   return patterns.filter((pattern) => !pattern.mastered)
 }
 
+/** Keep the session's rotation, using the latest progress for each original pattern. */
+export function remainingReviewPatterns(
+  patterns: MistakePattern[],
+  latest: MistakePattern[],
+  startIndex: number,
+): MistakePattern[] {
+  const byId = new Map(latest.map((pattern) => [pattern.id, pattern]))
+  const ordered = [...patterns.slice(startIndex), ...patterns.slice(0, startIndex)]
+  return ordered.flatMap(({ id }) => {
+    const pattern = byId.get(id)
+    return pattern && !pattern.mastered ? [pattern] : []
+  })
+}
+
 function patternPriority(pattern: MistakePattern, now: number): number {
   const ageInDays = Math.max(
     0,

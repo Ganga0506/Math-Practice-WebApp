@@ -22,7 +22,11 @@ export function PracticeSetupPage() {
     getActiveMistakePatterns(storageService.loadMistakePatterns()),
   )
   const requestedMode = (location.state as { mode?: PracticeMode } | null)?.mode
-  const [mode, setMode] = useState<PracticeMode>(requestedMode ?? 'regular')
+  const [mode, setMode] = useState<PracticeMode>(
+    requestedMode === 'mistake-review' && activeMistakePatterns.length > 0
+      ? 'mistake-review'
+      : 'regular',
+  )
   const [operations, setOperations] = useState<MathOperation[]>(
     () => settings.defaultOperations,
   )

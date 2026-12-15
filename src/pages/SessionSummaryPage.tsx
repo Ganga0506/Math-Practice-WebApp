@@ -3,12 +3,8 @@ import { useLocation, useNavigate } from 'react-router'
 import { AppErrorMessage } from '../components/common/AppErrorMessage'
 import { PageContainer } from '../components/layout/PageContainer'
 import { isValidPracticeSetup } from '../services/practiceSession'
-import type {
-  MathOperation,
-  PracticeAttempt,
-  PracticeSession,
-  PracticeSetupConfig,
-} from '../types'
+import type { CompletedSession } from '../hooks/usePracticeSession'
+import type { MathOperation, PracticeSetupConfig } from '../types'
 
 const operationLabels: Record<MathOperation, string> = {
   addition: 'Addition',
@@ -17,15 +13,13 @@ const operationLabels: Record<MathOperation, string> = {
   division: 'Division',
 }
 
-interface SessionSummaryLocationState {
-  configuration?: PracticeSetupConfig
-  session?: PracticeSession
-  attempts?: PracticeAttempt[]
+interface SessionSummaryLocationState extends CompletedSession {
+  configuration: PracticeSetupConfig
 }
 
 function isValidSummaryState(
-  state: SessionSummaryLocationState | null,
-): state is Required<SessionSummaryLocationState> {
+  state: Partial<SessionSummaryLocationState> | null,
+): state is SessionSummaryLocationState {
   return Boolean(
     state &&
     isValidPracticeSetup(state.configuration) &&
@@ -37,7 +31,7 @@ function isValidSummaryState(
 export function SessionSummaryPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const state = location.state as SessionSummaryLocationState | null
+  const state = location.state as Partial<SessionSummaryLocationState> | null
 
   if (!isValidSummaryState(state)) {
     return (
@@ -47,7 +41,7 @@ export function SessionSummaryPage() {
     )
   }
 
-  const { attempts, configuration, session } = state
+  const { attempts, configuration, session, masteredAll } = state
   const accuracy =
     session.attempted === 0
       ? 0
@@ -57,6 +51,10 @@ export function SessionSummaryPage() {
   ).length
 
   function practiceAgain() {
+    if (masteredAll) {
+      navigate('/practice/setup')
+      return
+    }
     navigate('/practice/session', { state: { configuration } })
   }
 
@@ -65,7 +63,11 @@ export function SessionSummaryPage() {
       <div className="summary-heading">
         <p className="eyebrow">Session complete</p>
         <h1>Great effort!</h1>
-        <p>You finished your practice session. Here&apos;s how it went.</p>
+        <p>
+          {masteredAll
+            ? 'You mastered all the mistakes in this review!'
+            : "You finished your practice session. Here's how it went."}
+        </p>
       </div>
 
       <section aria-label="Session score" className="summary-score">
