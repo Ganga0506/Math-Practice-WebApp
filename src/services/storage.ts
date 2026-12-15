@@ -294,6 +294,7 @@ export function isValidActivePracticeState(
   }
 
   return (
+    (value.historyKey === undefined || isNonEmptyString(value.historyKey)) &&
     isValidPracticeSetup(value.configuration) &&
     isValidPracticeSession(value.session) &&
     value.session.isActive &&

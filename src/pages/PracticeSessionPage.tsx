@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useBeforeUnload, useBlocker, useLocation, useNavigate } from 'react-router'
+import {
+  useBeforeUnload,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router'
 
 import {
   QuestionCard,
@@ -21,11 +27,23 @@ interface PracticeSessionLocationState {
 
 export function PracticeSessionPage() {
   const location = useLocation()
+  const navigationType = useNavigationType()
   const state = location.state as PracticeSessionLocationState | null
-  const restoredPractice = state?.configuration
-    ? null
-    : storageService.loadActivePractice()
-  const configuration = state?.configuration ?? restoredPractice?.configuration
+  const [restoredPractice] = useState(() => {
+    // Reload retains both the setup and the history key. Start Session pushes a new entry.
+    if (state?.configuration && navigationType !== 'POP') return null
+
+    const saved = storageService.loadActivePractice()
+    if (
+      state?.configuration &&
+      saved?.historyKey &&
+      saved.historyKey !== location.key
+    ) {
+      return null
+    }
+    return saved
+  })
+  const configuration = restoredPractice?.configuration ?? state?.configuration
 
   if (!isValidPracticeSetup(configuration)) {
     return (
@@ -50,6 +68,7 @@ export function PracticeSessionPage() {
   return (
     <ActivePracticeSession
       configuration={configuration}
+      historyKey={location.key}
       restoredPractice={restoredPractice}
     />
   )
@@ -57,11 +76,13 @@ export function PracticeSessionPage() {
 
 interface ActivePracticeSessionProps {
   configuration: PracticeSetupConfig
+  historyKey: string
   restoredPractice: ActivePracticeState | null
 }
 
 function ActivePracticeSession({
   configuration,
+  historyKey,
   restoredPractice,
 }: ActivePracticeSessionProps) {
   const navigate = useNavigate()
@@ -82,7 +103,7 @@ function ActivePracticeSession({
     setSelectedAnswer,
     setStorageWarning,
     storageWarning,
-  } = usePracticeSession(configuration, restoredPractice)
+  } = usePracticeSession(configuration, historyKey, restoredPractice)
   const totalQuestions =
     session.sessionLength === 'continuous' ? undefined : session.sessionLength
   const isContinuous = totalQuestions === undefined

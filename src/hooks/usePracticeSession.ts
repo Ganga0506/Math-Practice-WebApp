@@ -36,6 +36,7 @@ export type AttemptOutcome =
 
 export function usePracticeSession(
   configuration: PracticeSetupConfig,
+  historyKey: string,
   restoredPractice: ActivePracticeState | null = null,
 ) {
   const [session, setSession] = useState(
@@ -76,6 +77,7 @@ export function usePracticeSession(
     }
 
     storageService.saveActivePractice({
+      historyKey,
       configuration,
       session,
       attempts,
@@ -88,6 +90,7 @@ export function usePracticeSession(
     attempts,
     configuration,
     currentQuestion,
+    historyKey,
     reviewPatternIndex,
     reviewPatterns,
     selectedAnswer,

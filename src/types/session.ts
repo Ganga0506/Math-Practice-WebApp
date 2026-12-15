@@ -51,6 +51,7 @@ export interface PracticeSession {
  * Completed sessions are stored separately for statistics and history.
  */
 export interface ActivePracticeState {
+  historyKey?: string
   configuration: PracticeSetupConfig
   session: PracticeSession
   attempts: PracticeAttempt[]

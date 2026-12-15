@@ -31,7 +31,7 @@ const reviewPattern: MistakePattern = {
   mastered: false,
 }
 
-function renderSession(configuration?: PracticeSetupConfig) {
+function renderSession(configuration?: PracticeSetupConfig, key?: string) {
   const router = createMemoryRouter(
     [
       { path: '/practice/setup', element: <PracticeSetupPage /> },
@@ -52,6 +52,7 @@ function renderSession(configuration?: PracticeSetupConfig) {
         '/practice/setup',
         {
           pathname: '/practice/session',
+          key,
           state: configuration ? { configuration } : null,
         },
         '/statistics',
@@ -158,7 +159,51 @@ describe('PracticeSessionPage', () => {
     expect(storageService.loadActivePractice()).toBeNull()
   })
 
-  it('restores the active question and a selected answer after a refresh', async () => {
+  it('restores progress when reload retains the original history entry and setup', async () => {
+    const user = userEvent.setup()
+    const first = renderSession(fiveQuestionConfiguration)
+    await recordCurrentQuestionAsWrong(user)
+    await user.click(screen.getByRole('button', { name: /^answer choice 2:/i }))
+    const saved = storageService.loadActivePractice()
+    expect(saved?.session.attempted).toBe(1)
+    const entry = first.router.state.location
+    first.unmount()
+
+    renderSession(entry.state.configuration, entry.key)
+
+    expect(screen.getByText('Question 2 of 5')).toBeVisible()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+    expect(screen.getByRole('button', { name: /^answer choice 2:/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(storageService.loadActivePractice()).toEqual(saved)
+    await user.click(screen.getByRole('button', { name: /flip card/i }))
+    await user.click(screen.getByRole('button', { name: /i got it right/i }))
+    expect(screen.getByText('Question 3 of 5')).toBeVisible()
+    expect(storageService.loadActivePractice()?.session).toMatchObject({
+      id: saved?.session.id,
+      attempted: 2,
+      correct: 1,
+      incorrect: 1,
+    })
+    expect(storageService.loadAttempts()).toHaveLength(2)
+  })
+
+  it('starts fresh for a different history entry with the same setup', async () => {
+    const user = userEvent.setup()
+    const first = renderSession(fiveQuestionConfiguration, 'first')
+    await answerCurrentQuestion(user)
+    const saved = storageService.loadActivePractice()
+    first.unmount()
+
+    renderSession(fiveQuestionConfiguration, 'second')
+
+    expect(screen.getByText('Question 1 of 5')).toBeVisible()
+    expect(storageService.loadActivePractice()?.session.id).not.toBe(saved?.session.id)
+  })
+
+  it('restores the active question and a selected answer without router state', async () => {
     const user = userEvent.setup()
     const firstRender = renderSession(fiveQuestionConfiguration)
     const answerChoice = screen.getAllByRole('button', {
