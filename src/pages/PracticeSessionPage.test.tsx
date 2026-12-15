@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Link, MemoryRouter, Route, Routes } from 'react-router'
+import { createMemoryRouter, Link, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PracticeSetupConfig } from '../types'
@@ -32,24 +32,34 @@ const reviewPattern: MistakePattern = {
 }
 
 function renderSession(configuration?: PracticeSetupConfig) {
-  return render(
-    <MemoryRouter
-      initialEntries={[
+  const router = createMemoryRouter(
+    [
+      { path: '/practice/setup', element: <PracticeSetupPage /> },
+      {
+        path: '/practice/session',
+        element: (
+          <>
+            <Link to="/statistics">Leave practice</Link>
+            <PracticeSessionPage />
+          </>
+        ),
+      },
+      { path: '/practice/summary', element: <SessionSummaryPage /> },
+      { path: '/statistics', element: <h1>Statistics destination</h1> },
+    ],
+    {
+      initialEntries: [
+        '/practice/setup',
         {
           pathname: '/practice/session',
           state: configuration ? { configuration } : null,
         },
-      ]}
-    >
-      <Link to="/statistics">Leave practice</Link>
-      <Routes>
-        <Route path="/practice/setup" element={<PracticeSetupPage />} />
-        <Route path="/practice/session" element={<PracticeSessionPage />} />
-        <Route path="/practice/summary" element={<SessionSummaryPage />} />
-        <Route path="/statistics" element={<h1>Statistics destination</h1>} />
-      </Routes>
-    </MemoryRouter>,
+        '/statistics',
+      ],
+      initialIndex: 1,
+    },
   )
+  return { ...render(<RouterProvider router={router} />), router }
 }
 
 async function answerCurrentQuestion(user: ReturnType<typeof userEvent.setup>) {
@@ -170,6 +180,37 @@ describe('PracticeSessionPage', () => {
     expect(
       screen.getAllByRole('button', { name: /^answer choice 2:/i })[0],
     ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it.each([
+    ['Back', -1, '/practice/setup'],
+    ['Forward', 1, '/statistics'],
+  ] as const)('protects progress on browser %s', async (_, delta, destination) => {
+    const user = userEvent.setup()
+    const { router } = renderSession(fiveQuestionConfiguration)
+    await answerCurrentQuestion(user)
+    await screen.findByText('Question 2 of 5')
+    const choice = screen.getByRole('button', { name: /^answer choice 2:/i })
+    await user.click(choice)
+    const saved = storageService.loadActivePractice()
+
+    await act(() => router.navigate(delta))
+    expect(screen.getByRole('dialog', { name: /keep practicing/i })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /continue session/i }))
+    expect(router.state.location.pathname).toBe('/practice/session')
+    expect(screen.getByText('Question 2 of 5')).toBeVisible()
+    expect(choice).toHaveAttribute('aria-pressed', 'true')
+    expect(storageService.loadActivePractice()).toEqual(saved)
+    expect(storageService.loadCompletedSessions()).toHaveLength(0)
+
+    await act(() => router.navigate(delta))
+    await user.click(screen.getByRole('button', { name: /end and leave/i }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(destination))
+    expect(storageService.loadActivePractice()).toBeNull()
+    expect(storageService.loadCompletedSessions()).toMatchObject([
+      { id: saved?.session.id, attempted: 1, correct: 1, isActive: false },
+    ])
+    expect(storageService.loadAttempts()).toHaveLength(1)
   })
 
   it('lets a child continue or end an active session before leaving', async () => {

@@ -1,18 +1,23 @@
-import { BrowserRouter } from 'react-router'
+import { createBrowserRouter, RouterProvider } from 'react-router'
 
 import { AppRoutes } from './app/AppRoutes'
 import { Header } from './components/layout/Header'
 import './App.css'
 
-function App() {
-  return (
-    <BrowserRouter>
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
       <div className="app-shell">
         <Header />
         <AppRoutes />
       </div>
-    </BrowserRouter>
-  )
+    ),
+  },
+])
+
+function App() {
+  return <RouterProvider router={router} />
 }
 
 export default App

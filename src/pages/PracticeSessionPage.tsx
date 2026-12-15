@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useBeforeUnload, useLocation, useNavigate } from 'react-router'
+import { useBeforeUnload, useBlocker, useLocation, useNavigate } from 'react-router'
 
 import {
   QuestionCard,
@@ -60,12 +60,6 @@ interface ActivePracticeSessionProps {
   restoredPractice: ActivePracticeState | null
 }
 
-interface PendingDestination {
-  pathname: string
-  search: string
-  hash: string
-}
-
 function ActivePracticeSession({
   configuration,
   restoredPractice,
@@ -78,8 +72,6 @@ function ActivePracticeSession({
     () => storageService.loadSettings().feedbackEnabled,
   )
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
-  const [pendingDestination, setPendingDestination] =
-    useState<PendingDestination | null>(null)
   const {
     attempts,
     currentQuestion,
@@ -116,53 +108,12 @@ function ActivePracticeSession({
     { capture: true },
   )
 
-  useEffect(() => {
-    function interceptInternalNavigation(event: MouseEvent) {
-      if (
-        !session.isActive ||
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return
-      }
-
-      const target = event.target
-      const link =
-        target instanceof Element ? target.closest<HTMLAnchorElement>('a[href]') : null
-      if (!link || link.target || link.hasAttribute('download')) {
-        return
-      }
-
-      const destination = new URL(link.href, window.location.href)
-      if (destination.origin !== window.location.origin) {
-        return
-      }
-
-      const isCurrentPage =
-        destination.pathname === window.location.pathname &&
-        destination.search === window.location.search &&
-        destination.hash === window.location.hash
-      if (isCurrentPage) {
-        return
-      }
-
-      event.preventDefault()
-      event.stopPropagation()
-      setPendingDestination({
-        pathname: destination.pathname,
-        search: destination.search,
-        hash: destination.hash,
-      })
-    }
-
-    document.addEventListener('click', interceptInternalNavigation, true)
-    return () =>
-      document.removeEventListener('click', interceptInternalNavigation, true)
-  }, [session.isActive])
+  const blocker = useBlocker(({ historyAction, nextLocation }) => {
+    // Completion replaces the session route before React renders the inactive state.
+    const finishingSession =
+      historyAction === 'REPLACE' && nextLocation.pathname === '/practice/summary'
+    return session.isActive && !finishingSession
+  })
 
   function navigateToSummary() {
     const completedSession = endSession()
@@ -189,21 +140,6 @@ function ActivePracticeSession({
     if (shouldEnd) {
       navigateToSummary()
     }
-  }
-
-  function continueSession() {
-    setPendingDestination(null)
-  }
-
-  function endAndLeave() {
-    if (!pendingDestination) {
-      return
-    }
-
-    endSession()
-    navigate(
-      `${pendingDestination.pathname}${pendingDestination.search}${pendingDestination.hash}`,
-    )
   }
 
   function handleAnimationChange(enabled: boolean) {
@@ -267,7 +203,7 @@ function ActivePracticeSession({
         </button>
       )}
 
-      {pendingDestination && (
+      {blocker.state === 'blocked' && (
         <div
           aria-describedby="leave-session-description"
           aria-labelledby="leave-session-title"
@@ -284,14 +220,17 @@ function ActivePracticeSession({
             <div className="leave-session-dialog__actions">
               <button
                 className="button button--secondary"
-                onClick={continueSession}
+                onClick={blocker.reset}
                 type="button"
               >
                 Continue Session
               </button>
               <button
                 className="button button--primary"
-                onClick={endAndLeave}
+                onClick={() => {
+                  endSession()
+                  blocker.proceed()
+                }}
                 type="button"
               >
                 End and Leave
