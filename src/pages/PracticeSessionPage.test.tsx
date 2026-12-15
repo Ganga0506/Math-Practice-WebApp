@@ -84,26 +84,30 @@ afterEach(() => {
 })
 
 describe('PracticeSessionPage', () => {
-  it('shows a friendly recovery message when session setup data is missing', async () => {
-    renderSession()
+  it.each([
+    ['no setup or saved session', undefined],
+    ['no selected operations', { ...fiveQuestionConfiguration, operations: [] }],
+    [
+      'no active mistakes to review',
+      { ...fiveQuestionConfiguration, mode: 'mistake-review' },
+    ],
+  ] satisfies [string, PracticeSetupConfig | undefined][])(
+    'redirects to setup with %s',
+    async (_, configuration) => {
+      const { router } = renderSession(configuration)
 
-    expect(
-      await screen.findByRole('heading', {
-        name: /let’s start a new practice session/i,
-      }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /return home/i })).toBeInTheDocument()
-  })
-
-  it('shows a friendly recovery message when a review session has no active mistakes', async () => {
-    renderSession({ ...fiveQuestionConfiguration, mode: 'mistake-review' })
-
-    expect(
-      await screen.findByRole('heading', {
-        name: /let’s start a new practice session/i,
-      }),
-    ).toBeInTheDocument()
-  })
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/practice/setup'),
+      )
+      expect(router.state.historyAction).toBe('REPLACE')
+      expect(
+        screen.getByRole('heading', { name: /let's make your math plan/i }),
+      ).toBeVisible()
+      expect(screen.getByRole('button', { name: /start session/i })).toBeVisible()
+      expect(storageService.loadActivePractice()).toBeNull()
+      expect(storageService.loadCompletedSessions()).toHaveLength(0)
+    },
+  )
 
   it.each([true, false])('honors Show explanations set to %s', async (enabled) => {
     const user = userEvent.setup()

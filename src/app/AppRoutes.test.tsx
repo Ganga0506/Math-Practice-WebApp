@@ -20,7 +20,7 @@ describe('AppRoutes', () => {
   it.each([
     ['/', /ready to make math feel easy/i],
     ['/practice/setup', /let's make your math plan/i],
-    ['/practice/session', /let’s start a new practice session/i],
+    ['/practice/session', /let's make your math plan/i],
     ['/practice/summary', /let’s start a new practice session/i],
     ['/statistics', /see how far you've come/i],
     ['/settings', /choose your practice preferences/i],

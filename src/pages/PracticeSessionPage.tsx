@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  Navigate,
   useBeforeUnload,
   useBlocker,
   useLocation,
@@ -67,12 +68,13 @@ export function PracticeSessionPage() {
   })
   const configuration = restoredPractice?.configuration ?? state?.configuration
 
-  if (!isValidPracticeSetup(configuration)) {
-    return (
-      <PageContainer>
-        <AppErrorMessage kind="missing-session" />
-      </PageContainer>
-    )
+  if (
+    !isValidPracticeSetup(configuration) ||
+    (configuration.mode === 'mistake-review' &&
+      !restoredPractice &&
+      getActiveMistakePatterns(storageService.loadMistakePatterns()).length === 0)
+  ) {
+    return <Navigate to="/practice/setup" replace />
   }
 
   if (
@@ -80,18 +82,6 @@ export function PracticeSessionPage() {
     restoredPractice.reviewPatterns.length === 0
   ) {
     return <FinishRestoredReview saved={restoredPractice} />
-  }
-
-  if (
-    configuration.mode === 'mistake-review' &&
-    !restoredPractice &&
-    getActiveMistakePatterns(storageService.loadMistakePatterns()).length === 0
-  ) {
-    return (
-      <PageContainer>
-        <AppErrorMessage kind="missing-session" />
-      </PageContainer>
-    )
   }
 
   return (
