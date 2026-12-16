@@ -355,7 +355,7 @@ Initial routes:
 - [x] Display correct answers.
 - [x] Display incorrect answers.
 - [x] Calculate and display accuracy.
-- [x] Display practiced operations.
+- [ ] Display practiced operations.
 - [x] Display the difficulty level.
 - [x] Display mistake-review question count.
 
@@ -409,7 +409,7 @@ Initial routes:
 - [x] Include the self-reported result.
 - [x] Include the operation and difficulty.
 - [x] Include the session ID and timestamp.
-- [x] Confirm that attempts persist after a browser restart.
+- [ ] Confirm that attempts persist after a browser restart.
 
 ---
 
@@ -465,7 +465,7 @@ Initial routes:
 ### 46. Display Recent Sessions
 
 - [x] List recent session dates.
-- [x] Display operations practiced.
+- [ ] Display operations practiced.
 - [x] Display difficulty.
 - [x] Display attempted, correct, and incorrect totals.
 - [x] Display session accuracy.
@@ -654,7 +654,7 @@ Initial routes:
 
 ### 66. Improve Keyboard Navigation
 
-- [x] Ensure every control is reachable with Tab.
+- [ ] Ensure every control is reachable with Tab.
 - [x] Add visible focus indicators.
 - [x] Support Enter and Space on buttons.
 - [x] Support number keys 1–4 for answer selection.
@@ -678,11 +678,11 @@ Initial routes:
 
 ### 69. Check Visual Accessibility
 
-- [x] Verify sufficient color contrast.
+- [ ] Verify sufficient color contrast.
 - [x] Avoid communicating results by color alone.
 - [x] Add text or icons to selected states.
-- [x] Test at 200% browser zoom.
-- [x] Test with larger system font sizes.
+- [ ] Test at 200% browser zoom.
+- [ ] Test with larger system font sizes.
 
 ---
 
@@ -693,7 +693,7 @@ Initial routes:
 - [x] Use large touch targets.
 - [x] Center the practice card.
 - [x] Keep answer choices easy to reach.
-- [x] Test portrait and landscape orientations.
+- [ ] Test portrait and landscape orientations.
 
 ### 71. Optimize for Mobile Devices
 
@@ -701,7 +701,7 @@ Initial routes:
 - [x] Adjust card width.
 - [x] Prevent horizontal scrolling.
 - [x] Simplify navigation.
-- [x] Test on common small-screen sizes.
+- [ ] Test on common small-screen sizes.
 
 ### 72. Optimize the Statistics Layout
 
@@ -753,7 +753,7 @@ Initial routes:
 
 ### 77. Handle Question-Generation Failures
 
-- [x] Validate every generated question.
+- [ ] Validate every generated question.
 - [x] Retry generation after an invalid result.
 - [x] Set a maximum retry count.
 - [x] Provide a fallback question.
@@ -809,11 +809,11 @@ Initial routes:
 ### 82. Complete Accessibility Testing
 
 - [x] Complete a session using only the keyboard.
-- [x] Test with a screen reader.
+- [ ] Test with a screen reader.
 - [x] Test reduced-motion mode.
-- [x] Test browser zoom.
+- [ ] Test browser zoom.
 - [x] Run an automated accessibility checker.
-- [x] Manually review reported issues.
+- [ ] Manually review reported issues.
 
 ---
 
@@ -823,7 +823,7 @@ Initial routes:
 
 - [x] Identify unnecessary component re-renders.
 - [x] Memoize expensive statistics calculations.
-- [x] Keep question generation outside render logic.
+- [ ] Keep question generation outside render logic.
 - [x] Avoid unnecessary global state updates.
 
 ### 84. Manage Large Practice Histories
@@ -840,7 +840,7 @@ Initial routes:
 - [x] Lazy-load statistics and settings pages.
 - [x] Remove unused dependencies.
 - [x] Optimize fonts and images.
-- [x] Test on slower devices.
+- [ ] Test on slower devices.
 
 ---
 
@@ -876,9 +876,9 @@ Initial routes:
 
 - [x] Select a hosting service.
 - [ ] Deploy the production build.
-- [x] Verify every route.
-- [x] Verify local-storage persistence.
-- [x] Verify responsive behavior.
+- [ ] Verify every route.
+- [ ] Verify local-storage persistence.
+- [ ] Verify responsive behavior.
 - [ ] Verify that no development errors appear in the console.
 
 ---
@@ -941,20 +941,20 @@ Deliverable:
 
 For the fastest path to a working demonstration, implement these tasks first:
 
-1. [ ] Create the React and TypeScript project.
-2. [ ] Define the question types.
-3. [ ] Implement addition question generation.
-4. [ ] Generate four multiple-choice answers.
-5. [ ] Create the question card front.
-6. [ ] Add answer selection.
-7. [ ] Create the card back.
-8. [ ] Add the flip-card behavior.
-9. [ ] Add the right and wrong buttons.
-10. [ ] Generate the next question.
-11. [ ] Add subtraction.
-12. [ ] Add multiplication.
-13. [ ] Add division.
-14. [ ] Add practice-session totals.
-15. [ ] Add the session summary.
+1. [x] Create the React and TypeScript project.
+2. [x] Define the question types.
+3. [x] Implement addition question generation.
+4. [x] Generate four multiple-choice answers.
+5. [x] Create the question card front.
+6. [x] Add answer selection.
+7. [x] Create the card back.
+8. [x] Add the flip-card behavior.
+9. [x] Add the right and wrong buttons.
+10. [x] Generate the next question.
+11. [x] Add subtraction.
+12. [x] Add multiplication.
+13. [x] Add division.
+14. [x] Add practice-session totals.
+15. [x] Add the session summary.
 
 This produces a usable prototype before adding routing, persistence, advanced statistics, and personalized mistake review.
