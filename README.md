@@ -3,6 +3,8 @@
 A browser-based arithmetic practice app for children ages 7–12. It is built with
 React, TypeScript, and Vite, and is intended for static deployment on Netlify.
 
+[Open Math Practice on Netlify](https://math-practice-webapp.netlify.app/)
+
 ## Requirements
 
 - Node.js 20 or newer
