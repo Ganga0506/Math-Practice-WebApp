@@ -77,20 +77,27 @@ export function mergeStatistics(
   for (const operation of operations) {
     result.byOperation[operation] = {
       attempted:
-        first.byOperation[operation].attempted + second.byOperation[operation].attempted,
-      correct: first.byOperation[operation].correct + second.byOperation[operation].correct,
+        first.byOperation[operation].attempted +
+        second.byOperation[operation].attempted,
+      correct:
+        first.byOperation[operation].correct + second.byOperation[operation].correct,
       incorrect:
-        first.byOperation[operation].incorrect + second.byOperation[operation].incorrect,
+        first.byOperation[operation].incorrect +
+        second.byOperation[operation].incorrect,
     }
   }
 
   for (const difficulty of difficulties) {
     result.byDifficulty[difficulty] = {
       attempted:
-        first.byDifficulty[difficulty].attempted + second.byDifficulty[difficulty].attempted,
-      correct: first.byDifficulty[difficulty].correct + second.byDifficulty[difficulty].correct,
+        first.byDifficulty[difficulty].attempted +
+        second.byDifficulty[difficulty].attempted,
+      correct:
+        first.byDifficulty[difficulty].correct +
+        second.byDifficulty[difficulty].correct,
       incorrect:
-        first.byDifficulty[difficulty].incorrect + second.byDifficulty[difficulty].incorrect,
+        first.byDifficulty[difficulty].incorrect +
+        second.byDifficulty[difficulty].incorrect,
     }
   }
 

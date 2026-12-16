@@ -28,8 +28,6 @@ describe('AppRoutes', () => {
   ])('renders a safe page for %s', async (path, heading) => {
     renderRoute(path)
 
-    expect(
-      await screen.findByRole('heading', { name: heading }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
   })
 })

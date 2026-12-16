@@ -113,11 +113,7 @@ export function StatisticsPage() {
   )
   const mistakeStatistics = useMemo(
     () =>
-      calculateMistakeStatistics(
-        mistakePatterns,
-        attempts,
-        archivedAttemptStatistics,
-      ),
+      calculateMistakeStatistics(mistakePatterns, attempts, archivedAttemptStatistics),
     [archivedAttemptStatistics, attempts, mistakePatterns],
   )
   const overallAccuracy = calculateAccuracy(statistics.correct, statistics.attempted)
