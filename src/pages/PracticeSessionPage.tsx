@@ -50,9 +50,10 @@ export function PracticeSessionPage() {
     if (saved?.configuration.mode !== 'mistake-review') return saved
 
     // Older saves may still point at a pattern that has since been mastered.
+    const latest = storageService.loadMistakePatterns()
     const reviewPatterns = remainingReviewPatterns(
       saved.reviewPatterns,
-      storageService.loadMistakePatterns(),
+      latest.length ? latest : saved.reviewPatterns,
       saved.reviewPatternIndex,
     )
     const next = reviewPatterns[0]

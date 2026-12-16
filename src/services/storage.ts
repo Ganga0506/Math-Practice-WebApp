@@ -7,11 +7,13 @@ import type {
   MistakePattern,
   PracticeAttempt,
   PracticeSession,
-  PracticeSetupConfig,
   Question,
   SessionLength,
 } from '../types'
 import { logDevelopmentError } from '../utils/developmentLog'
+import { isValidMathFact, isValidQuestion } from '../utils/validation'
+import { isValidPracticeSetup } from './practiceSession'
+import { formatQuestion } from './questionGenerator'
 import {
   createEmptyArchivedAttemptStatistics,
   mergeArchivedAttemptStatistics,
@@ -176,11 +178,8 @@ export function isValidPracticeAttempt(value: unknown): value is PracticeAttempt
   return (
     isNonEmptyString(value.id) &&
     isNonEmptyString(value.questionId) &&
-    isOperation(value.operation) &&
-    isFiniteNumber(value.firstOperand) &&
-    isFiniteNumber(value.secondOperand) &&
-    isFiniteNumber(value.correctAnswer) &&
-    isFiniteNumber(value.selectedAnswer) &&
+    isValidMathFact(value) &&
+    Number.isSafeInteger(value.selectedAnswer) &&
     typeof value.selfReportedCorrect === 'boolean' &&
     isDifficulty(value.difficulty) &&
     (value.source === 'regular' || value.source === 'mistake-review') &&
@@ -198,10 +197,7 @@ export function isValidMistakePattern(value: unknown): value is MistakePattern {
 
   return (
     isNonEmptyString(value.id) &&
-    isOperation(value.operation) &&
-    isFiniteNumber(value.firstOperand) &&
-    isFiniteNumber(value.secondOperand) &&
-    isFiniteNumber(value.correctAnswer) &&
+    isValidMathFact(value) &&
     isDifficulty(value.difficulty) &&
     isNonNegativeInteger(value.incorrectCount) &&
     isNonNegativeInteger(value.similarCorrectCount) &&
@@ -249,37 +245,16 @@ export function isValidArchivedAttemptStatistics(
   )
 }
 
-function isValidPracticeSetup(value: unknown): value is PracticeSetupConfig {
-  if (!isRecord(value)) {
-    return false
-  }
-
-  return (
-    Array.isArray(value.operations) &&
-    (value.mode === 'mistake-review' || value.operations.length > 0) &&
-    value.operations.every(isOperation) &&
-    isDifficulty(value.difficulty) &&
-    isSessionLength(value.sessionLength) &&
-    (value.mode === 'regular' || value.mode === 'mistake-review')
-  )
-}
-
-function isValidQuestion(value: unknown): value is Question {
+function isValidStoredQuestion(value: unknown): value is Question {
   if (!isRecord(value)) {
     return false
   }
 
   return (
     isNonEmptyString(value.id) &&
-    isOperation(value.operation) &&
-    isFiniteNumber(value.firstOperand) &&
-    isFiniteNumber(value.secondOperand) &&
-    isNonEmptyString(value.displayText) &&
-    isFiniteNumber(value.correctAnswer) &&
-    Array.isArray(value.choices) &&
-    value.choices.length === 4 &&
-    value.choices.every(isFiniteNumber) &&
-    new Set(value.choices).size === value.choices.length &&
+    isValidQuestion(value) &&
+    value.displayText ===
+      formatQuestion(value.operation, value.firstOperand, value.secondOperand) &&
     isDifficulty(value.difficulty) &&
     (value.source === 'regular' || value.source === 'mistake-review') &&
     (value.mistakePatternId === undefined || isNonEmptyString(value.mistakePatternId))
@@ -300,13 +275,22 @@ export function isValidActivePracticeState(
     value.session.isActive &&
     Array.isArray(value.attempts) &&
     value.attempts.every(isValidPracticeAttempt) &&
-    isValidQuestion(value.currentQuestion) &&
+    isValidStoredQuestion(value.currentQuestion) &&
+    value.currentQuestion.source === value.configuration.mode &&
     (value.selectedAnswer === null ||
       (isFiniteNumber(value.selectedAnswer) &&
         value.currentQuestion.choices.includes(value.selectedAnswer))) &&
     Array.isArray(value.reviewPatterns) &&
-    value.reviewPatterns.every(isValidMistakePattern) &&
-    isNonNegativeInteger(value.reviewPatternIndex)
+    value.reviewPatterns.every(
+      (pattern) => isValidMistakePattern(pattern) && !pattern.mastered,
+    ) &&
+    isNonNegativeInteger(value.reviewPatternIndex) &&
+    (value.configuration.mode === 'regular'
+      ? value.reviewPatterns.length === 0 && value.reviewPatternIndex === 0
+      : value.reviewPatterns.length > 0 &&
+        value.reviewPatternIndex < value.reviewPatterns.length &&
+        value.reviewPatterns[value.reviewPatternIndex].id ===
+          value.currentQuestion.mistakePatternId)
   )
 }
 

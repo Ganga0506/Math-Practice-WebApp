@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PracticeSetupConfig } from '../types'
 import type { MistakePattern } from '../types'
-import { storageService } from '../services/storage'
+import { STORAGE_KEY, storageService } from '../services/storage'
 
 import { PracticeSessionPage } from './PracticeSessionPage'
 import { PracticeSetupPage } from './PracticeSetupPage'
@@ -402,6 +402,49 @@ describe('PracticeSessionPage', () => {
       incorrectCount: 1,
       similarCorrectCount: 0,
     })
+  })
+
+  it('redirects an empty saved review to setup without recording mastery', async () => {
+    storageService.saveMistakePatterns([reviewPattern])
+    const first = renderSession({
+      ...fiveQuestionConfiguration,
+      mode: 'mistake-review',
+    })
+    first.unmount()
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
+    data.activePractice.reviewPatterns = []
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+
+    const { router } = renderSession()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/practice/setup'))
+    expect(storageService.loadActivePractice()).toBeNull()
+    expect(storageService.loadMistakePatterns()).toEqual([reviewPattern])
+    expect(storageService.loadCompletedSessions()).toEqual([])
+  })
+
+  it('does not record false mastery when saved mistake data is corrupt', async () => {
+    const user = userEvent.setup()
+    storageService.saveMistakePatterns([reviewPattern])
+    const first = renderSession({
+      ...fiveQuestionConfiguration,
+      mode: 'mistake-review',
+    })
+    const saved = storageService.loadActivePractice()
+    first.unmount()
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
+    data.mistakePatterns[0].correctAnswer = 99
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+
+    renderSession(undefined, saved?.historyKey)
+    expect(storageService.loadMistakePatterns()).toEqual([])
+    expect(storageService.loadActivePractice()).toEqual(saved)
+    expect(storageService.loadCompletedSessions()).toEqual([])
+    expect(screen.queryByText(/mastered all/i)).toBeNull()
+    await answerCurrentQuestion(user)
+    expect(screen.getByText('Question 2 of 5')).toBeVisible()
+    expect(storageService.loadMistakePatterns()).toMatchObject([
+      { id: reviewPattern.id, similarCorrectCount: 1, mastered: false },
+    ])
   })
 
   it('records correct review progress on the source mistake pattern', async () => {

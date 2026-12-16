@@ -67,6 +67,19 @@ function createActivePractice(): ActivePracticeState {
   }
 }
 
+function createReview(): ActivePracticeState {
+  return {
+    ...createActivePractice(),
+    configuration: { ...configuration, mode: 'mistake-review' },
+    currentQuestion: {
+      ...question,
+      source: 'mistake-review',
+      mistakePatternId: mistakePattern.id,
+    },
+    reviewPatterns: [mistakePattern],
+  }
+}
+
 function createUnavailableStorage(): Storage {
   const unavailable = () => {
     throw new Error('Storage is unavailable')
@@ -136,9 +149,14 @@ function createValidStoredData() {
 }
 
 function createLargeAttempt(index: number): PracticeAttempt {
-  const operation = ['addition', 'subtraction', 'multiplication', 'division'][
-    index % 4
-  ] as PracticeAttempt['operation']
+  const facts = [
+    ['addition', 3, 4, 7],
+    ['subtraction', 19, 8, 11],
+    ['multiplication', 7, 12, 84],
+    ['division', 90, 15, 6],
+  ] as const
+  const [operation, firstOperand, secondOperand, correctAnswer] =
+    facts[index % facts.length]
   const source = index % 5 === 0 ? 'mistake-review' : 'regular'
   const selfReportedCorrect = index % 3 !== 0
 
@@ -146,10 +164,10 @@ function createLargeAttempt(index: number): PracticeAttempt {
     id: `large-attempt-${index}`,
     questionId: `large-question-${index}`,
     operation,
-    firstOperand: 10 + (index % 10),
-    secondOperand: 2 + (index % 8),
-    correctAnswer: 12 + (index % 18),
-    selectedAnswer: selfReportedCorrect ? 12 + (index % 18) : 11 + (index % 18),
+    firstOperand,
+    secondOperand,
+    correctAnswer,
+    selectedAnswer: selfReportedCorrect ? correctAnswer : correctAnswer - 1,
     selfReportedCorrect,
     difficulty: ((index % 4) + 1) as 1 | 2 | 3 | 4,
     source,
@@ -341,6 +359,147 @@ describe('storageService', () => {
 
     expect(storageService.loadActivePractice()).toBeNull()
     expect(storageService.loadSettings()).toEqual(defaultSettings)
+  })
+
+  it.each([
+    ['missing correct choice', { choices: [0, 6, 8, 5] }],
+    ['wrong sum among the choices', { correctAnswer: 8 }],
+    [
+      'wrong difference',
+      { operation: 'subtraction', firstOperand: 10, displayText: '10 − 4 = ?' },
+    ],
+    ['wrong product', { operation: 'multiplication', displayText: '3 × 4 = ?' }],
+    [
+      'wrong quotient',
+      { operation: 'division', firstOperand: 24, displayText: '24 ÷ 4 = ?' },
+    ],
+    [
+      'division by zero',
+      { operation: 'division', secondOperand: 0, displayText: '3 ÷ 0 = ?' },
+    ],
+    [
+      'fractional division',
+      {
+        operation: 'division',
+        displayText: '3 ÷ 4 = ?',
+        correctAnswer: 0.75,
+        choices: [0.75, 6, 8, 5],
+      },
+    ],
+    ['misleading equation', { displayText: '9 + 4 = ?' }],
+  ] satisfies [string, Partial<Question>][])(
+    'drops only the active session for %s',
+    (_, changes) => {
+      const data = createValidStoredData()
+      const activePractice = {
+        ...createActivePractice(),
+        currentQuestion: { ...question, ...changes },
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, activePractice }))
+
+      expect(storageService.loadActivePractice()).toBeNull()
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(data)
+      expect(storageService.saveActivePractice(activePractice)).toBe(false)
+    },
+  )
+
+  it.each([
+    ['empty review list', { reviewPatterns: [] }],
+    [
+      'no unmastered review pattern',
+      { reviewPatterns: [{ ...mistakePattern, mastered: true }] },
+    ],
+    ['invalid review index', { reviewPatternIndex: 1 }],
+    ['unrelated pattern', { reviewPatterns: [{ ...mistakePattern, id: 'different' }] }],
+    [
+      'invalid review fact',
+      { reviewPatterns: [{ ...mistakePattern, correctAnswer: 42 }] },
+    ],
+    [
+      'empty review operations',
+      { configuration: { ...configuration, mode: 'mistake-review', operations: [] } },
+    ],
+  ] satisfies [string, Partial<ActivePracticeState>][])(
+    'drops only the saved review for %s',
+    (_, changes) => {
+      const data = createValidStoredData()
+      const activePractice = { ...createReview(), ...changes }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, activePractice }))
+
+      expect(storageService.loadActivePractice()).toBeNull()
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(data)
+      expect(storageService.saveActivePractice(activePractice)).toBe(false)
+    },
+  )
+
+  it.each([
+    ['incorrect answer', { correctAnswer: 8 }],
+    ['negative subtraction', { operation: 'subtraction', correctAnswer: -1 }],
+    ['zero divisor', { operation: 'division', secondOperand: 0 }],
+    ['remainder', { operation: 'division', correctAnswer: 0.75 }],
+    [
+      'negative divisor',
+      { operation: 'division', firstOperand: 0, secondOperand: -2, correctAnswer: 0 },
+    ],
+    ['fractional operands', { firstOperand: 3.5, secondOperand: 3.5 }],
+  ] satisfies [string, Partial<Question>][])(
+    'isolates corrupt math in attempts and patterns: %s',
+    (_, changes) => {
+      const data = {
+        ...createValidStoredData(),
+        activePractice: createActivePractice(),
+      }
+      const attempt = { ...data.attempts[0], ...changes }
+      const pattern = { ...mistakePattern, ...changes }
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...data, attempts: [attempt] }),
+      )
+      expect(storageService.loadAttempts()).toEqual([])
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
+        ...data,
+        attempts: [],
+      })
+      expect(storageService.saveAttempt(attempt)).toBe(false)
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...data, mistakePatterns: [pattern] }),
+      )
+      expect(storageService.loadMistakePatterns()).toEqual([])
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
+        ...data,
+        mistakePatterns: [],
+      })
+      expect(storageService.saveMistakePatterns([pattern])).toBe(false)
+
+      const activePractice = { ...data.activePractice, attempts: [attempt] }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, activePractice }))
+      expect(storageService.loadActivePractice()).toBeNull()
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
+        ...data,
+        activePractice: null,
+      })
+    },
+  )
+
+  it('keeps a valid review with a zero quotient and a self-reported result', () => {
+    const review = createReview()
+    const division: Question = {
+      ...review.currentQuestion,
+      operation: 'division',
+      firstOperand: 0,
+      secondOperand: 4,
+      correctAnswer: 0,
+      displayText: '0 ÷ 4 = ?',
+      choices: [4, 1, 0, 2],
+    }
+    const saved = { ...review, currentQuestion: division, selectedAnswer: 0 }
+    expect(storageService.saveActivePractice(saved)).toBe(true)
+    expect(storageService.loadActivePractice()).toEqual(saved)
+    const attempt = createPracticeAttempt(review.session, division, 1, true)
+    expect(storageService.saveAttempt(attempt)).toBe(true)
+    expect(storageService.loadAttempts()).toEqual([attempt])
   })
 
   it('persists validated mistake patterns', () => {

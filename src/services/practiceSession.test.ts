@@ -110,6 +110,13 @@ describe('practice session helpers', () => {
   it('validates complete setup data and rejects incomplete data', () => {
     expect(isValidPracticeSetup(configuration)).toBe(true)
     expect(isValidPracticeSetup({ ...configuration, operations: [] })).toBe(false)
+    expect(
+      isValidPracticeSetup({
+        ...configuration,
+        mode: 'mistake-review',
+        operations: [],
+      }),
+    ).toBe(false)
     expect(isValidPracticeSetup({ ...configuration, difficulty: 5 as 1 })).toBe(false)
     expect(isValidPracticeSetup({ ...configuration, mode: 'guided' })).toBe(false)
   })

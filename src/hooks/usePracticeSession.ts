@@ -120,8 +120,10 @@ export function usePracticeSession(
       currentQuestion.mistakePatternId
     ) {
       const settings = storageService.loadSettings()
+      // A reset of corrupt mistake history must not count as mastering the saved review.
+      const latest = storageService.loadMistakePatterns()
       const updatedMistakePatterns = recordReviewResult(
-        storageService.loadMistakePatterns(),
+        latest.length ? latest : reviewPatterns,
         currentQuestion.mistakePatternId,
         result === 'correct',
         settings.masteryThreshold,

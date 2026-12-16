@@ -36,6 +36,14 @@ const operationSymbols: Record<MathOperation, string> = {
   division: '÷',
 }
 
+export function formatQuestion(
+  operation: MathOperation,
+  firstOperand: number,
+  secondOperand: number,
+) {
+  return `${firstOperand} ${operationSymbols[operation]} ${secondOperand} = ?`
+}
+
 export function createQuestionFromOperands(
   operation: MathOperation,
   firstOperand: number,
@@ -51,7 +59,7 @@ export function createQuestionFromOperands(
     operation,
     firstOperand,
     secondOperand,
-    displayText: `${firstOperand} ${operationSymbols[operation]} ${secondOperand} = ?`,
+    displayText: formatQuestion(operation, firstOperand, secondOperand),
     correctAnswer,
     choices: generateAnswerChoices({
       operation,
@@ -206,7 +214,7 @@ function createFallbackQuestion(
     operation,
     firstOperand,
     secondOperand,
-    displayText: `${firstOperand} ${operationSymbols[operation]} ${secondOperand} = ?`,
+    displayText: formatQuestion(operation, firstOperand, secondOperand),
     correctAnswer,
     choices,
     difficulty,

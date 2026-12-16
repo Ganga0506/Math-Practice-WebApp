@@ -36,7 +36,7 @@ export function isValidPracticeSetup(
 
   return Boolean(
     Array.isArray(candidate.operations) &&
-    (candidate.mode === 'mistake-review' || candidate.operations.length > 0) &&
+    candidate.operations.length > 0 &&
     candidate.operations.every((operation) => validOperations.includes(operation)) &&
     validDifficulties.includes(candidate.difficulty as DifficultyLevel) &&
     validSessionLengths.includes(candidate.sessionLength as SessionLength) &&
