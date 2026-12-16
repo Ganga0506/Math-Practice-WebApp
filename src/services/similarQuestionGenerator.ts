@@ -182,7 +182,7 @@ function nearbyDivisionOperands(pattern: MistakePattern): QuestionOperands {
 
   return {
     operation: 'division',
-    firstOperand: pattern.secondOperand,
+    firstOperand: pattern.firstOperand,
     secondOperand: pattern.secondOperand,
   }
 }
@@ -298,6 +298,31 @@ export function generateFactFamilyOperands(
   }
 }
 
+export function isRelatedReviewQuestion(
+  question: Question,
+  pattern: MistakePattern,
+): boolean {
+  if (
+    question.difficulty !== pattern.difficulty ||
+    !isWithinDifficultyRange(question, pattern.difficulty) ||
+    isSameQuestion(question, pattern)
+  )
+    return false
+  const reversed = generateReversedOperands(pattern)
+  const inverse = generateFactFamilyOperands(pattern)
+  if (
+    (reversed && isSameQuestion(question, reversed)) ||
+    (inverse && isSameQuestion(question, inverse))
+  )
+    return true
+  if (question.operation !== pattern.operation) return false
+  const distance =
+    pattern.operation === 'division'
+      ? Math.abs(question.correctAnswer - pattern.correctAnswer)
+      : Math.abs(question.firstOperand - pattern.firstOperand)
+  return distance <= 2 && Math.abs(question.secondOperand - pattern.secondOperand) <= 2
+}
+
 function availableStrategies(pattern: MistakePattern): SimilarQuestionStrategy[] {
   return pattern.operation === 'addition' || pattern.operation === 'multiplication'
     ? ['nearby', 'reversed', 'fact-family']
@@ -341,7 +366,9 @@ function createReviewQuestion(
       pattern.id,
     )
 
-    return isValidQuestion(question) ? question : null
+    return isValidQuestion(question) && isRelatedReviewQuestion(question, pattern)
+      ? question
+      : null
   } catch (error) {
     logDevelopmentError('Could not create a similar review question.', error)
     return null
@@ -372,12 +399,7 @@ export function generateSimilarQuestion(
   }
 
   logDevelopmentError(
-    `Using a fallback mistake-review question after ${MAX_GENERATION_ATTEMPTS} failed attempts.`,
+    `Using regular practice after ${MAX_GENERATION_ATTEMPTS} unsuccessful review attempts.`,
   )
-  const fallback = generateQuestion(pattern.operation, pattern.difficulty)
-  return {
-    ...fallback,
-    source: 'mistake-review',
-    mistakePatternId: pattern.id,
-  }
+  return generateQuestion(pattern.operation, pattern.difficulty)
 }

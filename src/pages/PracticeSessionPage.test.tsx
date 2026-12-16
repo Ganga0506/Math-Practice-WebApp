@@ -447,6 +447,44 @@ describe('PracticeSessionPage', () => {
     ])
   })
 
+  it.each([true, false])(
+    'skips mastery for a fallback after reload (right: %s)',
+    async (right) => {
+      const first = {
+        ...reviewPattern,
+        firstOperand: 4,
+        secondOperand: 4,
+        correctAnswer: 8,
+        incorrectCount: 5,
+      }
+      const other = { ...reviewPattern, id: 'other' }
+      storageService.saveMistakePatterns([first, other])
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      const user = userEvent.setup()
+      const view = renderSession({
+        ...fiveQuestionConfiguration,
+        mode: 'mistake-review',
+      })
+      const saved = storageService.loadActivePractice()!
+      expect(saved.currentQuestion.source).toBe('regular')
+      expect(saved.currentQuestion.mistakePatternId).toBeUndefined()
+      view.unmount()
+      renderSession(undefined, saved.historyKey)
+      expect(storageService.loadActivePractice()?.currentQuestion).toEqual(
+        saved.currentQuestion,
+      )
+      if (right) await answerCurrentQuestion(user)
+      else await recordCurrentQuestionAsWrong(user)
+      expect(storageService.loadMistakePatterns()).toEqual([first, other])
+      expect(storageService.loadAttempts()).toMatchObject([
+        { source: 'regular', selfReportedCorrect: right },
+      ])
+      expect(
+        storageService.loadActivePractice()?.currentQuestion.mistakePatternId,
+      ).toBe(other.id)
+    },
+  )
+
   it('records correct review progress on the source mistake pattern', async () => {
     storageService.saveMistakePatterns([reviewPattern])
     const user = userEvent.setup()

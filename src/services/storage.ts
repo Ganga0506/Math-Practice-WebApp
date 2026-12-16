@@ -276,7 +276,6 @@ export function isValidActivePracticeState(
     Array.isArray(value.attempts) &&
     value.attempts.every(isValidPracticeAttempt) &&
     isValidStoredQuestion(value.currentQuestion) &&
-    value.currentQuestion.source === value.configuration.mode &&
     (value.selectedAnswer === null ||
       (isFiniteNumber(value.selectedAnswer) &&
         value.currentQuestion.choices.includes(value.selectedAnswer))) &&
@@ -286,11 +285,15 @@ export function isValidActivePracticeState(
     ) &&
     isNonNegativeInteger(value.reviewPatternIndex) &&
     (value.configuration.mode === 'regular'
-      ? value.reviewPatterns.length === 0 && value.reviewPatternIndex === 0
+      ? value.currentQuestion.source === 'regular' &&
+        value.reviewPatterns.length === 0 &&
+        value.reviewPatternIndex === 0
       : value.reviewPatterns.length > 0 &&
         value.reviewPatternIndex < value.reviewPatterns.length &&
-        value.reviewPatterns[value.reviewPatternIndex].id ===
-          value.currentQuestion.mistakePatternId)
+        (value.currentQuestion.source === 'regular'
+          ? value.currentQuestion.mistakePatternId === undefined
+          : value.reviewPatterns[value.reviewPatternIndex].id ===
+            value.currentQuestion.mistakePatternId))
   )
 }
 
@@ -544,9 +547,7 @@ export const storageService = {
     return readData(storage).attempts
   },
 
-  loadArchivedAttemptStatistics(
-    storage?: Storage | null,
-  ): ArchivedAttemptStatistics {
+  loadArchivedAttemptStatistics(storage?: Storage | null): ArchivedAttemptStatistics {
     return readData(storage).archivedAttemptStatistics
   },
 

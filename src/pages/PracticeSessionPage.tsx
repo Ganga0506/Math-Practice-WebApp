@@ -21,7 +21,10 @@ import {
   remainingReviewPatterns,
 } from '../services/mistakePatterns'
 import { completeSession, isValidPracticeSetup } from '../services/practiceSession'
-import { generateSimilarQuestion } from '../services/similarQuestionGenerator'
+import {
+  generateSimilarQuestion,
+  isRelatedReviewQuestion,
+} from '../services/similarQuestionGenerator'
 import { getFeedbackMessage } from '../services/feedback'
 import { playResultSound } from '../services/resultSound'
 import { storageService } from '../services/storage'
@@ -58,7 +61,14 @@ export function PracticeSessionPage() {
     )
     const next = reviewPatterns[0]
     const restored = { ...saved, reviewPatterns, reviewPatternIndex: 0 }
-    if (!next || next.id === saved.currentQuestion.mistakePatternId) return restored
+    if (!next || saved.currentQuestion.source === 'regular') return restored
+    if (next.id === saved.currentQuestion.mistakePatternId) {
+      if (isRelatedReviewQuestion(saved.currentQuestion, next)) return restored
+      // Earlier versions tagged generic fallback questions with the pattern ID.
+      const currentQuestion = { ...saved.currentQuestion, source: 'regular' as const }
+      delete currentQuestion.mistakePatternId
+      return { ...restored, currentQuestion }
+    }
     return {
       ...restored,
       currentQuestion: generateSimilarQuestion(next, {
@@ -234,6 +244,12 @@ function ActivePracticeSession({
         <ProgressBar completed={attempts.length} total={totalQuestions} />
       )}
 
+      {configuration.mode === 'mistake-review' &&
+        currentQuestion.source === 'regular' && (
+          <p>
+            This is a regular practice question. Your mastery progress stays the same.
+          </p>
+        )}
       <QuestionCard
         animationEnabled={animationEnabled}
         currentQuestion={session.currentQuestionIndex + 1}

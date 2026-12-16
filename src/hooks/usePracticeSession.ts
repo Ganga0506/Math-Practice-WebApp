@@ -138,6 +138,9 @@ export function usePracticeSession(
           'Your practice is continuing, but this review progress could not be saved.',
         )
       }
+    } else if (configuration.mode === 'mistake-review') {
+      remaining = [...reviewPatterns.slice(1), ...reviewPatterns.slice(0, 1)]
+      setReviewPatterns(remaining)
     } else if (result === 'incorrect') {
       const updatedMistakePatterns = recordMistakePattern(
         storageService.loadMistakePatterns(),
